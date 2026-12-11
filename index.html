@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Расписание уроков</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f172a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --card-hover: #273449;
+    --primary: #38bdf8;
+    --primary-dark: #0284c7;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --border: #334155;
+    --danger: #f87171;
+    --danger-bg: #451a1a;
+    --success: #34d399;
+    --success-bg: #064e3b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 30px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Заголовок */
+  .header {
+    padding: 20px 16px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .header h1 { font-size: 1.3rem; font-weight: 600; }
+  .header .time-badge {
+    background: var(--card);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--primary);
+    border: 1px solid var(--border);
+  }
+
+  /* Переключатель дней */
+  .days-scroll {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 10px 16px;
+    scrollbar-width: none;
+    background: var(--bg);
+  }
+  .days-scroll::-webkit-scrollbar { display: none; }
+  
+  .day-btn {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 54px;
+    height: 68px;
+    border-radius: 16px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .day-btn .d-num { font-size: 1.15rem; font-weight: 600; margin-bottom: 4px; }
+  .day-btn .d-name { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; font-weight: 500; }
+  
+  .day-btn.active {
+    background: var(--primary);
+    color: #0f172a;
+    border-color: var(--primary);
+    box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);
+  }
+  .day-btn.active .d-name { color: rgba(15, 23, 42, 0.8); }
+  
+  .day-btn.today:not(.active) {
+    border-color: var(--primary);
+  }
+
+  /* Контейнеры */
+  .content { padding: 10px 16px; }
+  .section-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin: 20px 0 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  /* Карточки уроков */
+  .lessons-list { display: flex; flex-direction: column; gap: 10px; }
+  .lesson-card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid var(--border);
+    transition: all 0.3s;
+  }
+  .lesson-info { flex: 1; }
+  .lesson-name { font-size: 1.05rem; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+  .lesson-time { font-size: 0.9rem; color: var(--muted); }
+  
+  .badge {
+    font-size: 0.7rem;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--border);
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  /* Статусы текущего/следующего урока */
+  .lesson-card.current {
+    border-color: var(--danger);
+    background: var(--danger-bg);
+  }
+  .lesson-card.current .lesson-name { color: #fca5a5; }
+  .lesson-card.current .lesson-time { color: var(--danger); font-weight: 600; }
+  
+  .lesson-card.next {
+    border-color: var(--success);
+  }
+  .lesson-card.next .lesson-time { color: var(--success); font-weight: 600; }
+
+  /* Звонки */
+  .bells-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .bell-card {
+    background: var(--card);
+    padding: 12px;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    border: 1px solid var(--border);
+  }
+  .bell-card.active {
+    background: var(--danger-bg);
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+  .bell-card .b-num { font-weight: 600; margin-bottom: 4px; color: var(--text); }
+  .bell-card .b-time { color: var(--muted); font-size: 0.85rem; }
+  .bell-card.active .b-num { color: #fca5a5; }
+  .bell-card.active .b-time { color: var(--danger); }
+
+  .empty-state { text-align: center; color: var(--muted); padding: 40px; font-size: 0.95rem; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Расписание</h1>
+  <div class="time-badge" id="clock">--:--</div>
+</div>
+
+<div class="days-scroll" id="days-container"></div>
+
+<div class="content">
+  <div class="lessons-list" id="lessons-container"></div>
+
+  <div class="section-title">Расписание звонков</div>
+  <div class="bells-grid" id="bells-container"></div>
+</div>
+
+<script>
+/* ============================================================
+   ВАШЕ РАСПИСАНИЕ (С УГЛУБЛЕНКОЙ ПО БИОЛОГИИ)
+   ============================================================ */
+
+const bells = [
+  { n: 1, start: "08:30", end: "09:10" },
+  { n: 2, start: "09:20", end: "10:00" },
+  { n: 3, start: "10:20", end: "11:00" },
+  { n: 4, start: "11:20", end: "12:00" },
+  { n: 5, start: "12:20", end: "13:00" },
+  { n: 6, start: "13:20", end: "14:00" },
+  { n: 7, start: "14:10", end: "14:50" },
+  { n: 8, start: "15:00", end: "15:40" }
+];
+
+// Ключ: 0=Пн, 1=Вт, 2=Ср, 3=Чт, 4=Пт, 5=Сб
+const schedule = {
+  0: [ // Понедельник
+    { n: 1, subj: "РОВ" },
+    { n: 2, subj: "Индивидуальный проект" },
+    { n: 3, subj: "Информатика" },
+    { n: 4, subj: "История", hw: true },
+    { n: 5, subj: "Алгебра" },
+    { n: 6, subj: "Алгебра" },
+    { n: 7, subj: "Англ. яз.", hw: true }
+  ],
+  1: [ // Вторник
+    { n: 1, subj: "Англ. яз.", hw: true },
+    { n: 2, subj: "Геометрия", hw: true },
+    { n: 3, subj: "ОБЗР", hw: true },
+    { n: 4, subj: "Русский язык", hw: true },
+    { n: 5, subj: "Литература", hw: true },
+    { n: 6, subj: "Физика (база)", hw: true },
+    { n: 7, subj: "Общество (база)", hw: true }
+  ],
+  2: [ // Среда (с добавленной биологией)
+    { n: 1, subj: "Углублёнка по биологии" },
+    { n: 2, subj: "Углублёнка по биологии" },
+    { n: 3, subj: "Англ. яз." },
+    { n: 4, subj: "Физкультура УК" },
+    { n: 5, subj: "Русский язык" },
+    { n: 6, subj: "Алгебра ТВиС" },
+    { n: 7, subj: "Литература" }
+  ],
+  3: [ // Четверг
+    { n: 1, subj: "Физкультура", hw: true },
+    { n: 2, subj: "Химия", hw: true },
+    { n: 3, subj: "Геометрия" },
+    { n: 4, subj: "История" },
+    { n: 5, subj: "Литература" },
+    { n: 6, subj: "Геометрия" },
+    { n: 7, subj: "Физика (база)" },
+    { n: 8, subj: "Общество (база)" }
+  ],
+  4: [ // Пятница (с добавленной биологией)
+    { n: 1, subj: "Углублёнка по биологии" },
+    { n: 2, subj: "Углублёнка по биологии" },
+    { n: 3, subj: "Физкультура", hw: true },
+    { n: 4, subj: "Алгебра" },
+    { n: 5, subj: "Алгебра" },
+    { n: 6, subj: "География" }
+  ],
+  5: [] // Суббота (пусто)
+};
+
+/* ============================================================
+   ЛОГИКА РАБОТЫ
+   ============================================================ */
+
+let selectedDay = (new Date().getDay() + 6) % 7; // 0=Пн
+if (selectedDay > 5) selectedDay = 0; // Если воскресенье - показываем Пн
+
+const daysContainer = document.getElementById("days-container");
+const lessonsContainer = document.getElementById("lessons-container");
+const bellsContainer = document.getElementById("bells-container");
+const clockEl = document.getElementById("clock");
+
+const shortDays = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+
+// Генерация дат для кнопок (текущая неделя)
+function getWeekDates() {
+  const today = new Date();
+  const currentDay = today.getDay(); // 0=Вс, 1=Пн...
+  const diff = today.getDate() - currentDay + (currentDay === 0 ? -6 : 1);
+  const monday = new Date(today.setDate(diff));
+  
+  const dates = [];
+  for (let i = 0; i < 6; i++) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    dates.push(d.getDate());
+  }
+  return dates;
+}
+const weekDates = getWeekDates();
+
+function renderDays() {
+  daysContainer.innerHTML = "";
+  const todayIdx = (new Date().getDay() + 6) % 7;
+
+  shortDays.forEach((name, i) => {
+    const btn = document.createElement("button");
+    btn.className = "day-btn" + (i === selectedDay ? " active" : "");
+    if (i === todayIdx && i !== selectedDay) btn.classList.add("today");
+
+    btn.innerHTML = `
+      <span class="d-num">${weekDates[i]}</span>
+      <span class="d-name">${name}</span>
+    `;
+    btn.onclick = () => { selectedDay = i; renderDays(); renderLessons(); };
+    daysContainer.appendChild(btn);
+  });
+}
+
+function renderLessons() {
+  const list = schedule[selectedDay] || [];
+  lessonsContainer.innerHTML = "";
+  
+  if (list.length === 0) {
+    lessonsContainer.innerHTML = `<div class="empty-state">Уроков нет. Отдыхаем! 🎉</div>`;
+    highlightCurrent();
+    return;
+  }
+
+  list.forEach((item) => {
+    const b = bells.find(x => x.n === item.n);
+    const card = document.createElement("div");
+    card.className = "lesson-card";
+    card.dataset.num = item.n;
+    
+    card.innerHTML = `
+      <div class="lesson-info">
+        <div class="lesson-name">${item.subj}</div>
+        <div class="lesson-time">${b ? b.start + "–" + b.end : ""}</div>
+      </div>
+      ${item.hw ? '<div class="badge">ДЗ</div>' : ''}
+    `;
+    lessonsContainer.appendChild(card);
+  });
+  highlightCurrent();
+}
+
+function renderBells() {
+  bellsContainer.innerHTML = "";
+  bells.forEach(b => {
+    const div = document.createElement("div");
+    div.className = "bell-card";
+    div.dataset.num = b.n;
+    div.innerHTML = `
+      <div class="b-num">${b.n} урок</div>
+      <div class="b-time">${b.start} – ${b.end}</div>
+    `;
+    bellsContainer.appendChild(div);
+  });
+}
+
+function toMin(t) {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+}
+
+function highlightCurrent() {
+  const now = new Date();
+  const curMin = now.getHours() * 60 + now.getMinutes();
+  const todayIdx = (now.getDay() + 6) % 7;
+
+  let currentNum = null;
+  let nextNum = null;
+
+  bells.forEach(b => {
+    const s = toMin(b.start), e = toMin(b.end);
+    if (curMin >= s && curMin < e) currentNum = b.n;
+    if (curMin < s && nextNum === null) nextNum = b.n;
+  });
+
+  // Подсветка звонков
+  document.querySelectorAll(".bell-card").forEach(el => {
+    el.classList.toggle("active", +el.dataset.num === currentNum);
+  });
+
+  // Подсветка карточек уроков
+  document.querySelectorAll(".lesson-card").forEach(el => {
+    el.classList.remove("current", "next");
+    if (selectedDay !== todayIdx) return;
+    
+    const num = +el.dataset.num;
+    if (num === currentNum) {
+      el.classList.add("current");
+    } else if (num === nextNum) {
+      el.classList.add("next");
+    }
+  });
+}
+
+function tick() {
+  const now = new Date();
+  clockEl.textContent = now.toLocaleTimeString("ru-RU", { hour: '2-digit', minute: '2-digit' });
+  highlightCurrent();
+}
+
+// Запуск
+renderDays();
+renderLessons();
+renderBells();
+tick();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
